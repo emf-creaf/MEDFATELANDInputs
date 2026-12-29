@@ -87,18 +87,18 @@ summarize_spanish_province_ifn <- function(emf_dataset_path,
 # }
 
 overwrite <- FALSE
-emf_dataset_path <- "~/datasets/"
+ifn <- "ifn2"
+emf_dataset_path <- "~/emf_datasets/"
 provinces <- c("01", "02", "03", "04", "05", "06", "07", "08", "09", "10",
                as.character(11:50))
 for(province_code in provinces) {
-  out_file <- paste0("data/spain_ifn_provinces_summaries/sf_ifn_", province_code,"_summary.rds")
+  out_file <- paste0("data/spain_ifn_provinces_summaries/sf_", ifn, "_", province_code,"_summary.rds")
   if(!file.exists(out_file) || overwrite) {
     cli::cli_h1(paste0("Processing province: ", province_code))
-    ifn_imputation_source <- "IFN4"
     ifn_file <- paste0(emf_dataset_path, "ForestInventories/IFN_medfateland/medfateland_",
-                       tolower(ifn_imputation_source), "_",province_code,"_soilmod_WGS84.rds")
-    if(!file.exists(ifn_file)) ifn_imputation_source = "IFN3"
-    out_sf <- summarize_spanish_province_ifn(emf_dataset_path, province_code = province_code, ifn_imputation_source = ifn_imputation_source)
+                       ifn, "_",province_code,"_soilmod_WGS84.rds")
+    if(!file.exists(ifn_file)) stop("file does not exist") ##ifn_imputation_source = "IFN3"
+    out_sf <- summarize_spanish_province_ifn(emf_dataset_path, province_code = province_code, ifn_imputation_source = ifn)
     saveRDS(out_sf, file = out_file)
   }
 }

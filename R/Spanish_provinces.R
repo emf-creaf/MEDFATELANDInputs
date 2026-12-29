@@ -1,7 +1,7 @@
 source("R/define_spanish_landscape.R")
 
 # Top parameters
-emf_dataset_path <- "~/datasets/"
+emf_dataset_path <- "~/emf_datasets/"
 test_plots <- TRUE
 meteo_match <- TRUE # Checks that coordinates match interpolated meteo object
 res <- 500

@@ -3,6 +3,11 @@
 ## What the workflow does?
 
 + Creates `sf` objects and raster definitions (*.tif* files) to be used in simulations with package **medfateland** for a given province or a polygon within it.
++ Summarizes forest characteristics over cells
+
+## Where it can be run?
+
++ The workflow was developed be run at EMF server, but can be transferred as long as sources `emf_dataset_path` are updated.
 
 ## Data dependencies
 
@@ -32,6 +37,7 @@
 
 + `sf` objects ready for **medfateland** simulations for the target area.
 + Raster definitions (*.tif* files) from which point coordinates have been defined.
++ `sf` objects containing forest characteristics.
 
 
 ## Steps
@@ -67,3 +73,5 @@ These are coded in function `define_spanish_landscape()`:
 |-------------|------------------|
 | `Catalunya_counties.R` | Whole-landscapes and forested landscapes for counties in Catalunya  |
 | `Spanish_provinces.R` | Forested landscapes for Spanish provinces |
+| `Summarize_landscape_provinces.R` | Summarizes forest and soil for each location over initialized landscapes in Spanish provinces |
+| `Jandula_SafeNet.R`| Input generation for Jándula river watershed (project SafeNet) |
