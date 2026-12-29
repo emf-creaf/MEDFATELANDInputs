@@ -50,6 +50,7 @@ test_province_landscape <- function(sf_province,
   cli::cli_progress_step("Initializing spwb with Granier")
   init_spwb_granier <- medfateland::initialize_landscape(sf_province, SpParams = traits4models::SpParamsES, 
                                                          model = "spwb", local_control = control_granier, 
+                                                         parallelize = parallelize, num_cores = parallel::detectCores()-1,
                                                          progress = progress)
   
   cli::cli_progress_step("Testing spwb_day with Granier")
@@ -63,6 +64,7 @@ test_province_landscape <- function(sf_province,
   cli::cli_progress_step("Initializing growth with Granier")
   init_growth_granier <- medfateland::initialize_landscape(sf_province, SpParams = traits4models::SpParamsES, 
                                                            model = "growth", local_control = control_granier, 
+                                                           parallelize = parallelize, num_cores = parallel::detectCores()-1,
                                                            progress = progress)
   
   cli::cli_progress_step("Testing growth_day with Granier")
@@ -75,26 +77,28 @@ test_province_landscape <- function(sf_province,
   
   cli::cli_progress_step("Initializing spwb with Sureau")
   init_spwb_sureau <- medfateland::initialize_landscape(sf_province, SpParams = traits4models::SpParamsES, 
-                                                         model = "spwb", local_control = control_sureau, 
-                                                         progress = progress)
+                                                        model = "spwb", local_control = control_sureau, 
+                                                        parallelize = parallelize, num_cores = parallel::detectCores()-1,
+                                                        progress = progress)
   
   cli::cli_progress_step("Testing spwb_day with Sureau")
   sf_ver_spwb_sureau <- medfateland::spwb_spatial_day(init_spwb_sureau, SpParams = traits4models::SpParamsES, 
                                                       meteo = interp, date = date,
-                                                      local_control = control_granier, parallelize = parallelize, 
+                                                      local_control = control_sureau, parallelize = parallelize, 
                                                       num_cores = parallel::detectCores()-1, progress = progress)
   sf_out[["spwb_sureau"]] <- lapply(sf_ver_spwb_sureau$result, f_verification_spwb)
   f_problematic_plot_list(sf_out, "spwb_sureau")
   
   cli::cli_progress_step("Initializing growth with Sureau")
   init_growth_sureau <- medfateland::initialize_landscape(sf_province, SpParams = traits4models::SpParamsES, 
-                                                          model = "growth", local_control = control_granier, 
+                                                          model = "growth", local_control = control_sureau, 
+                                                          parallelize = parallelize, num_cores = parallel::detectCores()-1,
                                                           progress = progress)
   
   cli::cli_progress_step("Testing growth_day with Sureau")
   sf_ver_growth_sureau <- medfateland::growth_spatial_day(init_growth_sureau, SpParams = traits4models::SpParamsES, 
                                                           meteo = interp, date = date,
-                                                          local_control = control_granier, parallelize = parallelize, 
+                                                          local_control = control_sureau, parallelize = parallelize, 
                                                           num_cores = parallel::detectCores()-1, progress = progress)
   sf_out[["growth_sureau"]] <- lapply(sf_ver_growth_sureau$result, f_verification_growth)
   f_problematic_plot_list(sf_out, "growth_sureau")
@@ -106,10 +110,14 @@ test_province_landscape <- function(sf_province,
 
 provinces <- c("01", "02", "03", "04", "05", "06", "07", "08", "09", "10",
                as.character(11:50))
+provinces <- sample(provinces)
 res <- "500"
 spain_climate_path <- "~/emf_datasets/Climate/Products/InterpolationData/Spain/"
 for(province_code in provinces) {
-  sf_province <- readRDS(paste0("data/spain_forests_provinces_",res,"m/medfateland_", province_code, "_sf_", res,"m.rds"))
-  sf_out <- test_province_landscape(sf_province, province_code, spain_climate_path)
-  saveRDS(sf_out, file = paste0("data/spain_forests_provinces_test/test_", province_code, "_", res, "m.rds"))
+  file_out <- paste0("data/spain_forests_provinces_test/test_", province_code, "_", res, "m.rds")
+  if(!file.exists(file_out)) {
+    sf_province <- readRDS(paste0("data/spain_forests_provinces_",res,"m/medfateland_", province_code, "_sf_", res,"m.rds"))
+    sf_out <- test_province_landscape(sf_province, province_code, spain_climate_path)
+    saveRDS(sf_out, file = file_out)
+  }
 }

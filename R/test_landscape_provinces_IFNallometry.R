@@ -24,10 +24,14 @@ test_province_landscape_allometries <- function(sf_province, province) {
 
 provinces <- c("01", "02", "03", "04", "05", "06", "07", "08", "09", "10",
                as.character(11:50))
+provinces <- sample(provinces)
 res <- "500"
 spain_climate_path <- "~/emf_datasets/Climate/Products/InterpolationData/Spain/"
 for(province_code in provinces) {
-  sf_province <- readRDS(paste0("data/spain_forests_provinces_",res,"m/medfateland_", province_code, "_sf_", res,"m.rds"))
-  sf_out <- test_province_landscape_allometries(sf_province, province_code)
-  saveRDS(sf_out, file = paste0("data/spain_forests_provinces_test/test_allom_", province_code, "_", res, "m.rds"))
+  file_out <- paste0("data/spain_forests_provinces_test/test_allom_", province_code, "_", res, "m.rds")
+  if(!file.exists(file_out)) {
+    sf_province <- readRDS(paste0("data/spain_forests_provinces_",res,"m/medfateland_", province_code, "_sf_", res,"m.rds"))
+    sf_out <- test_province_landscape_allometries(sf_province, province_code)
+    saveRDS(sf_out, file = file_out)
+  }
 }
