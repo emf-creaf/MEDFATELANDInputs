@@ -9,7 +9,7 @@
 source("R/define_spanish_landscape.R")
 
 # Top parameters
-emf_dataset_path <- "~/datasets/"
+emf_dataset_path <- "~/emf_datasets/"
 buffer_dist <- 50000
 crs_out <- "EPSG:25830" # UTM 30N
 

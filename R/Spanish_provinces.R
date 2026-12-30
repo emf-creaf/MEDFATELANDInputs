@@ -1,97 +1,85 @@
-source("R/define_spanish_landscape.R")
+# Functions to initialise forested landscapes for Spanish provinces
+#
+# Called from _targets.R. Requires define_spanish_landscape()
 
-# Top parameters
-emf_dataset_path <- "~/emf_datasets/"
-test_plots <- TRUE
-meteo_match <- TRUE # Checks that coordinates match interpolated meteo object
-res <- 500
-buffer_dist <- 50000
-
-if(meteo_match) {
-  # Copied from "data-emf.creaf.cat:/srv/emf_data/fileserver/gpkg/daily_interpolated_meteo
-  sf_meteo <- sf::st_read("data-raw/20251204.gpkg")
-  sf_meteo_cc <- sf::st_geometry(sf_meteo) |>
-    sf::st_coordinates()
-  sf_meteo_cc_string <- paste0(sf_meteo_cc[,1],"_",sf_meteo_cc[,2])
+# Path of an output file corresponding to a province landscape
+province_landscape_files <- function(province_code, res) {
+  prefix <- paste0("data/spain_forests_provinces_", res, "m/medfateland_", province_code)
+  c(sf = paste0(prefix, "_sf_", res, "m.rds"),
+    raster = paste0(prefix, "_raster_", res, "m.tif"))
 }
 
-# Provinces to process
-provinces <- c("01", "02", "03", "04", "05", "06", "07", "08", "09", "10",
-               as.character(11:50))
-provinces <- sample(provinces)
-
-# Common raster for provinces (res = 500 m)
-raster_platon_specs <- readRDS("data-raw/penbal_platon_specs.rds")
-raster_platon <- terra::rast(
-  extent = raster_platon_specs$extent,
-  resolution = raster_platon_specs$resolution,
-  crs = raster_platon_specs$crs
-)
-res_raster <- sqrt(prod(terra::res(raster_platon)))
-
-if((res %% res_raster)==0) { # If res is a multiple of res_raster, then aggregate
-  raster_platon <- terra::aggregate(raster_platon, fact = res/res_raster)
-} else { # Otherwise rasterize in the function
-  raster_platon <- NULL
+# Common raster for peninsular and balearic provinces.
+# Returns NULL if `res` is not a multiple of its resolution (raster is then defined for each province)
+province_target_raster <- function(raster_specs_file, res) {
+  specs <- readRDS(raster_specs_file)
+  r <- terra::rast(extent = specs$extent, resolution = specs$resolution, crs = specs$crs)
+  res_raster <- sqrt(prod(terra::res(r)))
+  if((res %% res_raster) != 0) return(NULL)
+  return(terra::aggregate(r, fact = res/res_raster))
 }
 
-# Province loop
-for(province_code in provinces) {
-  out_sf <- paste0("data/spain_forests_provinces_",res,"m/medfateland_", province_code, "_sf_", res,"m.rds")
-  output_tif <- paste0("data/spain_forests_provinces_", res, "m/medfateland_", province_code, "_raster_",res,"m.tif")
-  if(!file.exists(out_sf)) {
-    cli::cli_h1(paste0("Processing province: ", province_code))
-    
-    # Decide imputation source depending on IFN4 availability
-    ifn_imputation_source <- "IFN4"
-    ifn_file <- paste0(emf_dataset_path, "ForestInventories/IFN_medfateland/medfateland_",
-                       tolower(ifn_imputation_source), "_",province_code,"_soilmod_WGS84.rds")
-    if(!file.exists(ifn_file)) ifn_imputation_source = "IFN3"
-    
-    # Options changing depending on Peninsula vs. Canary Islands
-    if(province_code %in% c("35", "38")) {
-      crs_out <- "EPSG:32628" # UTM 28N
-      target_raster <- NULL # Do not use target raster because it does not include Canary Islands
-      biomass_correction <- FALSE # Biomass map does not include Canary Islands
-    } else {
-      crs_out <- "EPSG:25830" # UTM 30N
-      target_raster <- raster_platon
-      biomass_correction <- TRUE
-    }
-    
-    # Call initialisation routine
-    l <- define_spanish_landscape(province_code = province_code,
-                                  emf_dataset_path = emf_dataset_path,
-                                  res = res, 
-                                  target_raster = target_raster,
-                                  buffer_dist = buffer_dist,
-                                  crs_out = crs_out, 
-                                  biomass_correction = biomass_correction, 
-                                  ifn_imputation_source = ifn_imputation_source)
-
-    # Filters coordinates that do not match meteo data (peninsular spain)
-    if(meteo_match && !(province_code %in% c("35", "38"))) {
-      cc <-sf::st_geometry(l$sf) |>
-        sf::st_coordinates()
-      cc_string <- paste0(cc[,1],"_",cc[,2])
-      sel <- cc_string %in% sf_meteo_cc_string
-      print(table(sel))
-      l$sf <- l$sf[sel, , drop= FALSE]
-    }
-    
-    # Store filtered sf object and raster    
-    saveRDS(dplyr::as_tibble(l$sf), file = out_sf)
-    terra::writeRaster(l$r, filename=output_tif, overwrite = TRUE)
-    
-    # Generate test plots
-    if(test_plots) {
-      ggplot2::ggsave(paste0("plots/provinces/elevation_", province_code, "_", res, "m.png"),
-                      medfateland::plot_variable(l$sf, "elevation", r = l$r))
-      ggplot2::ggsave(paste0("plots/provinces/mean_tree_height_", province_code, "_", res, "m.png"),
-                      medfateland::plot_variable(l$sf, "mean_tree_height", r = l$r))
-      ggplot2::ggsave(paste0("plots/provinces/basal_area_", province_code, "_", res, "m.png"),
-                      medfateland::plot_variable(l$sf, "basal_area", r = l$r))
-      
-    }
+# Selects locations whose coordinates match those of the interpolated meteo object
+filter_meteo_locations <- function(x, meteo_grid_file) {
+  coords_string <- function(x) {
+    cc <- sf::st_coordinates(sf::st_geometry(x))
+    paste0(cc[,1], "_", cc[,2])
   }
+  sel <- coords_string(x) %in% coords_string(sf::st_read(meteo_grid_file, quiet = TRUE))
+  cli::cli_li(paste0("Locations matching meteo grid: ", sum(sel), " of ", length(sel)))
+  return(x[sel, , drop = FALSE])
+}
+
+#' Creates (or adopts) the forested landscape of a province
+#'
+#' If output files already exist they are returned as they are, unless `rebuild = TRUE`.
+#'
+#' @param meteo_grid_file Path to the interpolated meteo object used to filter locations, or NULL to skip the filter
+#' @returns Paths to the sf (.rds) and raster (.tif) files
+create_province_landscape <- function(province_code, emf_dataset_path, res, buffer_dist,
+                                      raster_specs_file, meteo_grid_file = NULL, rebuild = FALSE) {
+  out_files <- province_landscape_files(province_code, res)
+  if(all(file.exists(out_files)) && !rebuild) return(unname(out_files))
+
+  cli::cli_h1(paste0("Processing province: ", province_code))
+
+  # Decide imputation source depending on IFN4 availability
+  ifn4_file <- paste0(emf_dataset_path, "ForestInventories/IFN_medfateland/medfateland_ifn4_",
+                      province_code, "_soilmod_WGS84.rds")
+  ifn_imputation_source <- if(file.exists(ifn4_file)) "IFN4" else "IFN3"
+
+  # The common raster, biomass map and meteo grid do not include the Canary Islands
+  is_canary <- province_code %in% c("35", "38")
+  l <- define_spanish_landscape(emf_dataset_path = emf_dataset_path,
+                                province_code = province_code,
+                                target_raster = if(is_canary) NULL else province_target_raster(raster_specs_file, res),
+                                buffer_dist = buffer_dist,
+                                ifn_imputation_source = ifn_imputation_source,
+                                res = res,
+                                crs_out = if(is_canary) "EPSG:32628" else "EPSG:25830", # UTM 28N / 30N
+                                biomass_correction = !is_canary)
+  if(!is.null(meteo_grid_file) && !is_canary) l$sf <- filter_meteo_locations(l$sf, meteo_grid_file)
+
+  # Write to temporary names first, so that an interrupted run does not leave
+  # incomplete files that would later be taken as valid
+  dir.create(dirname(out_files[["sf"]]), recursive = TRUE, showWarnings = FALSE)
+  tmp_files <- c(sf = sub("\\.rds$", "_tmp.rds", out_files[["sf"]]),
+                 raster = sub("\\.tif$", "_tmp.tif", out_files[["raster"]]))
+  saveRDS(dplyr::as_tibble(l$sf), file = tmp_files[["sf"]])
+  terra::writeRaster(l$r, filename = tmp_files[["raster"]], overwrite = TRUE)
+  if(!all(file.rename(tmp_files, out_files))) cli::cli_abort("Could not write landscape files")
+  return(unname(out_files))
+}
+
+# Generates test plots for a province landscape and returns their paths
+plot_province_landscape <- function(landscape_files, province_code, res) {
+  x <- sf::st_as_sf(readRDS(landscape_files[1]))
+  r <- terra::rast(landscape_files[2])
+  variables <- c("elevation", "mean_tree_height", "basal_area")
+  out_files <- paste0("plots/provinces/", variables, "_", province_code, "_", res, "m.png")
+  dir.create("plots/provinces", recursive = TRUE, showWarnings = FALSE)
+  for(i in seq_along(variables)) {
+    ggplot2::ggsave(out_files[i], medfateland::plot_variable(x, variables[i], r = r), width = 7, height = 7)
+  }
+  return(out_files)
 }

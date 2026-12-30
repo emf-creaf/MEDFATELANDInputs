@@ -1,3 +1,5 @@
+# Functions to test allometric models on province landscapes. Called from _targets.R
+
 test_province_landscape_allometries <- function(sf_province, province) {
   cli::cli_h1(paste0("Testing allometric models on landscape province ", province))
   cli::cli_progress_step("Checking")
@@ -22,16 +24,11 @@ test_province_landscape_allometries <- function(sf_province, province) {
   return(sf_out)
 }
 
-provinces <- c("01", "02", "03", "04", "05", "06", "07", "08", "09", "10",
-               as.character(11:50))
-provinces <- sample(provinces)
-res <- "500"
-spain_climate_path <- "~/emf_datasets/Climate/Products/InterpolationData/Spain/"
-for(province_code in provinces) {
-  file_out <- paste0("data/spain_forests_provinces_test/test_allom_", province_code, "_", res, "m.rds")
-  if(!file.exists(file_out)) {
-    sf_province <- readRDS(paste0("data/spain_forests_provinces_",res,"m/medfateland_", province_code, "_sf_", res,"m.rds"))
-    sf_out <- test_province_landscape_allometries(sf_province, province_code)
-    saveRDS(sf_out, file = file_out)
-  }
+# Tests a province landscape, stores the result and returns its path
+run_test_allometry <- function(landscape_file, province_code, res) {
+  sf_out <- test_province_landscape_allometries(readRDS(landscape_file), province_code)
+  out_file <- paste0("data/spain_forests_provinces_test/test_allom_", province_code, "_", res, "m.rds")
+  dir.create(dirname(out_file), recursive = TRUE, showWarnings = FALSE)
+  saveRDS(sf_out, file = out_file)
+  return(out_file)
 }

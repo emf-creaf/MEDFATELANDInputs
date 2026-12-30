@@ -3,7 +3,7 @@ source("R/define_spanish_landscape.R")
 
 res <- 100
 buffer_dist <- 5000
-emf_dataset_path <- "~/datasets/"
+emf_dataset_path <- "~/emf_datasets/"
 test_plots <- TRUE
 
 comarques <- sf::read_sf(paste0(emf_dataset_path, "PoliticalBoundaries/Catalunya/Comarques/comarques.shp"))

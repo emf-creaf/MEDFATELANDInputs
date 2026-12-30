@@ -18,7 +18,7 @@
 | MFE 1:25000       | `[emf_dataset_path]/ForestMaps/Spain/MFE25/`    | |
 | SIOSE 1:25000 (2014)  | `[emf_dataset_path]/LandCover/Spain/SIOSE_2014/` | |
 | PNOA Canopy height 25 m | `[emf_dataset_path]/RemoteSensing/Spain/CanopyHeight/PNOA_NDSMV_1Cob_PROVINCES_ETRS89`| |
-| Biomass in Iberian Peninsula (Su et al. 2025) | `[emf_dataset_path]/RemoteSensing/Spain/ForestBiomass/ForestBiomass_Su2025`| |
+| Biomass in Iberian Peninsula (Su et al. 2025) | `[emf_dataset_path]/RemoteSensing/Spain/CanopyBiomass/CanopyBiomass_Su2025`| |
 | IFN for medfateland     | `[emf_dataset_path]/ForestInventories/IFN_medfateland/`    | `emf_forestables_medfate` |
 | SoilGrids 2.0     |  `[emf_dataset_path]/Soils/Global/SoilGrids/`  | |
 | Soil depth data from Shangguan et al. (2017) | `[emf_dataset_path]/Soils/Global/SoilDepth_Shangguan2017/` | |
@@ -66,12 +66,28 @@ These are coded in function `define_spanish_landscape()`:
   + PlanetScope product: https://zenodo.org/records/8154445 
 
 
-## Processing functions
+## Workflow for Spanish provinces
 
+The workflow for Spanish provinces is organized with package **targets** (packages **tarchetypes** and **crew** are also needed). It is defined in `_targets.R`, where parameters can be modified. For each province, it initializes the forested landscape, produces plots, summarizes the landscape and the IFN plots, and tests allometries and **medfateland** simulations. From the root folder of the project:
+
+```r
+library(targets)
+tar_make()                                  # Runs all targets that are outdated
+tar_make(ends_with("_08"))                  # Runs all targets of province 08
+tar_make(starts_with("landscape_summary"))  # Runs one step for all provinces (and what it needs)
+tar_meta(fields = error, complete_only = TRUE) # Lists targets with errors
+```
+
+Existing landscape files are not generated again, even if code or parameters change. To force it, include the province codes in `rebuild_provinces` within `_targets.R`.
+
+## R scripts
 
 |  R script  |   Functionality provided  |
 |-------------|------------------|
-| `Catalunya_counties.R` | Whole-landscapes and forested landscapes for counties in Catalunya  |
-| `Spanish_provinces.R` | Forested landscapes for Spanish provinces |
-| `Summarize_landscape_provinces.R` | Summarizes forest and soil for each location over initialized landscapes in Spanish provinces |
-| `Jandula_SafeNet.R`| Input generation for Jándula river watershed (project SafeNet) |
+| `define_spanish_landscape.R` | Function `define_spanish_landscape()`, used in all cases |
+| `Spanish_provinces.R` | Functions to create and plot forested landscapes for Spanish provinces |
+| `Summarize_landscapes_provinces.R` | Functions to summarize forest and soil for each location, over initialized landscapes and IFN plots in Spanish provinces |
+| `test_landscape_provinces_IFNallometry.R` | Functions to test biomass and volume allometries on province landscapes |
+| `test_landscape_provinces_medfateland.R` | Functions to test **medfateland** simulations on province landscapes |
+| `Catalunya_counties.R` | Script to create whole-landscapes and forested landscapes for counties in Catalunya (not in `_targets.R`) |
+| `Jandula_SafeNet.R`| Script for input generation for Jándula river watershed, project SafeNet (not in `_targets.R`) |

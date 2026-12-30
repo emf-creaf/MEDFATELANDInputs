@@ -29,7 +29,7 @@ test_12 <- readRDS("data/spain_forests_provinces_test/test_12_500m.rds")
 sf_province <- readRDS(paste0("data/spain_forests_provinces_500m/medfateland_12_sf_500m.rds"))
 year <- 2000
 date <- "2000-03-20"
-interp <- meteoland::read_interpolator(paste0("~/emf_datasets/Climate/Products/InterpolationData/Spain/Historic/calibrated/AEMET_", province, "_daily_interpolator_", year, ".nc"))
+interp <- meteoland::read_interpolator(paste0("~/emf_datasets/Climate/Spain/Historic/calibrated/AEMET_", province, "_daily_interpolator_", year, ".nc"))
 
 sf_province <- sf_province |> 
   sf::st_as_sf() |>

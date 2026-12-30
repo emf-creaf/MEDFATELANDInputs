@@ -1,5 +1,7 @@
-# Summarizes forest and soil for each location over initialized landscapes in Spanish provinces
-library(medfateland)
+# Functions to summarize forest and soil for each location, over initialized landscapes
+# in Spanish provinces and over IFN plots
+#
+# Called from _targets.R. Requires package medfateland to be attached
 
 summarize_medfateland<-function(medfateland_sf, SpParams, progress = FALSE) {
   summary_forest_df <- function(object, SpParams, ...) {
@@ -10,7 +12,7 @@ summarize_medfateland<-function(medfateland_sf, SpParams, progress = FALSE) {
   out_forest_sf <- medfateland::landscape_summary(medfateland_sf, "forest", summary_forest_df, SpParams, progress = progress)|>
     tidyr::unnest("summary") 
   summary_soil_df <-function(object, ...) {
-    df <- data.frame(FieldCapacity_mm = sum(soil_waterSAT(soil(object),model = "VG")),
+    df <- data.frame(FieldCapacity_mm = sum(soil_waterFC(soil(object),model = "VG")),
                      Saturation_mm = sum(soil_waterSAT(soil(object),model = "VG")),
                      Extractable_mm = sum(soil_waterExtractable(soil(object),model = "VG")))
     return(df)
@@ -22,10 +24,10 @@ summarize_medfateland<-function(medfateland_sf, SpParams, progress = FALSE) {
   return(out_sf)
 }
 
-summarize_spanish_landscape <- function(province_code = "01", res = 500, SpParams = traits4models::SpParamsES, progress = FALSE, test = FALSE) {
-  medfateland_sf <- readRDS(paste0("data/spain_forests_provinces_", res, "m/medfateland_", province_code, "_sf_", res,"m.rds"))
-  medfateland_sf <- sf::st_as_sf(medfateland_sf)
-  if(test) medfateland_sf <- medfateland_sf[1:10,]
+# Summarizes a province landscape, stores the result and returns its path
+summarize_spanish_landscape <- function(landscape_file, province_code, res, SpParams = traits4models::SpParamsES, progress = FALSE) {
+  medfateland_sf <- readRDS(landscape_file) |>
+    sf::st_as_sf()
 
   out_sf <- summarize_medfateland(medfateland_sf, SpParams, progress)
   out_sf <- out_sf |>
@@ -33,28 +35,19 @@ summarize_spanish_landscape <- function(province_code = "01", res = 500, SpParam
                   id = medfateland_sf$id) |>
     dplyr::relocate(province , .after = "geometry")|>
     dplyr::relocate(id , .after = "province")
+  out_file <- paste0("data/spain_forests_provinces_", res, "m_summaries/medfateland_", province_code, "_sf_", res, "m_summary.rds")
+  dir.create(dirname(out_file), recursive = TRUE, showWarnings = FALSE)
+  saveRDS(out_sf, file = out_file)
+  return(out_file)
 }
 
-summarize_spanish_province_ifn <- function(emf_dataset_path, 
+# Summarizes the IFN plots of a province, stores the result and returns its path
+summarize_spanish_province_ifn <- function(ifn_file, 
                                            province_code, 
-                                           ifn_imputation_source = "IFN4",
+                                           ifn, 
                                            crs_out = "EPSG:25830",
                                            SpParams = traits4models::SpParamsES,
                                            progress = FALSE) {
-  provinces <- c("01", "02", "03", "04", "05", "06", "07", "08", "09", "10",
-                 as.character(11:50))
-  province_utm_fuses <- rep("30", 50) # Peninsular spain
-  province_utm_fuses[c(35, 38)] <- "28" #Canarias
-  
-  province_code <- as.character(province_code)
-  province_code <- match.arg(province_code, provinces)
-  
-  ifn_imputation_source <- toupper(ifn_imputation_source)
-  ifn_imputation_source <- match.arg(ifn_imputation_source, c("IFN2", "IFN3", "IFN4"))
-  
-  ifn_file <- paste0(emf_dataset_path, "ForestInventories/IFN_medfateland/medfateland_",
-                     tolower(ifn_imputation_source), "_",province_code,"_soilmod_WGS84.rds")
-  
   medfateland_sf <- readRDS(ifn_file)|>
     sf::st_as_sf() |>
     sf::st_transform(crs_out)
@@ -70,35 +63,8 @@ summarize_spanish_province_ifn <- function(emf_dataset_path,
     dplyr::relocate(year , .after = "geometry")|>
     dplyr::relocate(plot , .after = "year")|>
     dplyr::relocate(version , .after = "plot")
-  return(out_sf)
-}
-
-# res <- 500
-# provinces <- c("01", "02", "03", "04", "05", "06", "07", "08", "09", "10",
-#                as.character(11:50))
-# overwrite <- TRUE
-# for(province_code in provinces) {
-#   out_file <- paste0("data/spain_forests_provinces_",res,"m_summaries/medfateland_", province_code, "_sf_", res,"m_summary.rds")
-#   if(!file.exists(out_file) || overwrite) {
-#     cli::cli_h1(paste0("Processing province: ", province_code))
-#     out_sf <- summarize_spanish_landscape(province_code, res, test = FALSE)
-#     saveRDS(out_sf, file = out_file)
-#   }
-# }
-
-overwrite <- FALSE
-ifn <- "ifn2"
-emf_dataset_path <- "~/emf_datasets/"
-provinces <- c("01", "02", "03", "04", "05", "06", "07", "08", "09", "10",
-               as.character(11:50))
-for(province_code in provinces) {
-  out_file <- paste0("data/spain_ifn_provinces_summaries/sf_", ifn, "_", province_code,"_summary.rds")
-  if(!file.exists(out_file) || overwrite) {
-    cli::cli_h1(paste0("Processing province: ", province_code))
-    ifn_file <- paste0(emf_dataset_path, "ForestInventories/IFN_medfateland/medfateland_",
-                       ifn, "_",province_code,"_soilmod_WGS84.rds")
-    if(!file.exists(ifn_file)) stop("file does not exist") ##ifn_imputation_source = "IFN3"
-    out_sf <- summarize_spanish_province_ifn(emf_dataset_path, province_code = province_code, ifn_imputation_source = ifn)
-    saveRDS(out_sf, file = out_file)
-  }
+  out_file <- paste0("data/spain_ifn_provinces_summaries/sf_", ifn, "_", province_code, "_summary.rds")
+  dir.create(dirname(out_file), recursive = TRUE, showWarnings = FALSE)
+  saveRDS(out_sf, file = out_file)
+  return(out_file)
 }
