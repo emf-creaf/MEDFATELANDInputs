@@ -5,7 +5,7 @@ test_province_landscape_allometries <- function(sf_province, province) {
     sf::st_as_sf() |>
     medfateland::check_topography(missing_action = "default", verbose = FALSE) |>
     medfateland::check_soils(missing_action = "default", verbose = FALSE) |>
-    medfateland::check_forests(SpParams = traits4models::SpParamsES, missing_action = "filter", verbose = FALSE)
+    medfateland::check_forests(SpParams = traits4models::SpParamsES, missing_action = "filter", zero_action = "filter", verbose = FALSE)
   
   sf_out <- sf_province |>
     dplyr::select(id) |>
