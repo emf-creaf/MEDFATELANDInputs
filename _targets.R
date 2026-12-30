@@ -16,7 +16,7 @@ source("R/test_landscape_provinces_medfateland.R")
 
 # Parameters --------------------------------------------------------------
 emf_dataset_path <- "~/emf_datasets/"
-spain_climate_path <- "~/emf_datasets/Climate/Spain/"
+spain_climate_path <- "~/emf_datasets/Climate/Products/InterpolationData/Spain/"
 res <- 500
 buffer_dist <- 50000
 meteo_match <- TRUE # Keep only locations matching the interpolated meteo grid (peninsular Spain and Balearic Islands)

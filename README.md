@@ -3,6 +3,8 @@
 ## What the workflow does?
 
 + Creates `sf` objects and raster definitions (*.tif* files) to be used in simulations with package **medfateland** for a given province or a polygon within it.
++ Tests the resulting objects using one day simulation
++ Tests the evaluation of biomass and volume allometries on forest objects
 + Summarizes forest characteristics over cells
 
 ## Where it can be run?
@@ -38,7 +40,7 @@
 + `sf` objects ready for **medfateland** simulations for the target area.
 + Raster definitions (*.tif* files) from which point coordinates have been defined.
 + `sf` objects containing forest characteristics.
-
++ `sf` objects containing test results.
 
 ## Steps
 
